@@ -200,7 +200,7 @@
         <aside id="lc-panel" aria-hidden="true" aria-label="Lista de compras">
             <div class="lc-header">
                 <h2>🛒 Lista de compras</h2>
-                <button type="button" class="lc-icon-btn" id="lc-close" aria-label="Cerrar">✕</button>
+                <button type="button" class="lc-icon-btn" id="lc-close" aria-label="Cerrar">Cerrar</button>
             </div>
 
             <form class="lc-add" id="lc-form" autocomplete="off">
