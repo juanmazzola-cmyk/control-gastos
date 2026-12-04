@@ -406,8 +406,8 @@
             font-family: inherit;
         }
         #pj-fab {
-            position: fixed; right: 16px;
-            bottom: calc(148px + env(safe-area-inset-bottom));
+            position: fixed; left: 16px;
+            bottom: calc(80px + env(safe-area-inset-bottom));
             width: 56px; height: 56px; border-radius: 9999px;
             background: var(--pj-blue); color: #fff; border: none; cursor: pointer;
             font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center;
