@@ -390,5 +390,284 @@
             load(); // badge inicial
         })();
     </script>
+
+    {{-- ═══════════════════════════════════════════════════════════
+         PEAJES — FAB + panel lateral (fetch/JSON)
+    ═══════════════════════════════════════════════════════════ --}}
+    <style>
+        #pj-root {
+            --pj-bg2: var(--bg2, #1f2937);
+            --pj-bg3: var(--bg3, #374151);
+            --pj-border: var(--border, #4b5563);
+            --pj-text: var(--text, #f3f4f6);
+            --pj-muted: var(--muted, #9ca3af);
+            --pj-blue: #3b82f6;
+            --pj-red: var(--red, #f87171);
+            font-family: inherit;
+        }
+        #pj-fab {
+            position: fixed; right: 16px;
+            bottom: calc(148px + env(safe-area-inset-bottom));
+            width: 56px; height: 56px; border-radius: 9999px;
+            background: var(--pj-blue); color: #fff; border: none; cursor: pointer;
+            font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 6px 16px rgba(0,0,0,.25); z-index: 60;
+            transition: transform .15s ease;
+        }
+        #pj-fab:active { transform: scale(.94); }
+        #pj-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 70;
+            opacity: 0; pointer-events: none; transition: opacity .25s ease;
+        }
+        #pj-overlay.pj-open { opacity: 1; pointer-events: auto; }
+        #pj-panel {
+            position: fixed; top: 0; right: 0; bottom: 0;
+            width: 100%; max-width: 380px; z-index: 80;
+            background: var(--pj-bg2); color: var(--pj-text);
+            border-left: 1px solid var(--pj-border);
+            display: flex; flex-direction: column;
+            transform: translateX(100%); transition: transform .28s ease;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        #pj-panel.pj-open { transform: translateX(0); }
+        .pj-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px; border-bottom: 1px solid var(--pj-border);
+        }
+        .pj-header h2 { font-size: 17px; font-weight: 600; margin: 0; }
+        .pj-icon-btn {
+            background: transparent; border: none; color: var(--pj-muted);
+            cursor: pointer; font-size: 18px; line-height: 1; padding: 6px; border-radius: 8px;
+        }
+        .pj-icon-btn:hover { color: var(--pj-text); background: var(--pj-bg3); }
+        .pj-form {
+            display: flex; flex-direction: column; gap: 8px;
+            padding: 12px 16px; border-bottom: 1px solid var(--pj-border);
+        }
+        .pj-row { display: flex; gap: 8px; }
+        .pj-row > * { flex: 1; min-width: 0; }
+        .pj-form input {
+            width: 100%; box-sizing: border-box; background: var(--pj-bg3); color: var(--pj-text);
+            border: 1px solid var(--pj-border); border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none;
+            color-scheme: dark;
+        }
+        .pj-form input::placeholder { color: var(--pj-muted); }
+        .pj-form input:focus { border-color: var(--pj-blue); }
+        .pj-form button {
+            border: none; border-radius: 10px; cursor: pointer; padding: 10px 12px;
+            background: var(--pj-blue); color: #fff; font-size: 15px; font-weight: 600;
+        }
+        .pj-form button:disabled { opacity: .5; cursor: default; }
+        #pj-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
+        .pj-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+        .pj-item + .pj-item { border-top: 1px solid var(--pj-border); }
+        .pj-date { font-size: 13px; color: var(--pj-muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+        .pj-name { flex: 1; min-width: 0; font-size: 15px; word-break: break-word; }
+        .pj-amount { font-size: 15px; font-weight: 600; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+        .pj-del:hover { background: var(--pj-bg3); }
+        .pj-empty { text-align: center; color: var(--pj-muted); padding: 32px 16px; font-size: 14px; }
+        .pj-error { color: var(--pj-red); font-size: 13px; padding: 0 16px 8px; }
+        .pj-footer {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 12px 16px; border-top: 1px solid var(--pj-border); font-size: 14px; color: var(--pj-muted);
+        }
+        .pj-footer strong { color: var(--pj-text); font-size: 16px; font-variant-numeric: tabular-nums; }
+    </style>
+
+    <div id="pj-root">
+        <button id="pj-fab" type="button" aria-label="Abrir peajes">🛣️</button>
+
+        <div id="pj-overlay"></div>
+
+        <aside id="pj-panel" aria-hidden="true" aria-label="Peajes">
+            <div class="pj-header">
+                <h2>🛣️ Peajes</h2>
+                <button type="button" class="pj-icon-btn" id="pj-close" aria-label="Cerrar">Cerrar</button>
+            </div>
+
+            <form class="pj-form" id="pj-form" autocomplete="off">
+                <input type="text" id="pj-nombre" placeholder="Nombre del peaje" maxlength="255">
+                <div class="pj-row">
+                    <input type="date" id="pj-fecha" aria-label="Fecha">
+                    <input type="number" id="pj-importe" placeholder="Importe" step="0.01" min="0.01" inputmode="decimal" aria-label="Importe">
+                </div>
+                <button type="submit" id="pj-save">Guardar</button>
+            </form>
+            <div class="pj-error" id="pj-error" hidden></div>
+
+            <ul id="pj-list"></ul>
+
+            <div class="pj-footer">
+                <span id="pj-counter">0 peajes</span>
+                <span>Total: <strong id="pj-total">$ 0,00</strong></span>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        (() => {
+            const CSRF = @json(csrf_token());
+            const BASE_PEAJES = '{{ url("/api/peajes") }}';
+            const $ = (id) => document.getElementById(id);
+            const fab = $('pj-fab'), overlay = $('pj-overlay'), panel = $('pj-panel');
+            const form = $('pj-form'), nombreInput = $('pj-nombre'), fechaInput = $('pj-fecha'), importeInput = $('pj-importe');
+            const saveBtn = $('pj-save'), list = $('pj-list'), totalEl = $('pj-total'), counter = $('pj-counter'), errorBox = $('pj-error');
+
+            let peajes = [];
+
+            async function api(method, url, body) {
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: body ? JSON.stringify(body) : undefined,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || 'Error ' + res.status);
+                return data;
+            }
+
+            function showError(msg) {
+                errorBox.textContent = msg || '';
+                errorBox.hidden = !msg;
+            }
+
+            // Fecha de hoy en hora local (no UTC)
+            function hoy() {
+                const d = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            }
+
+            function formatFecha(iso) {
+                const [y, m, d] = String(iso).slice(0, 10).split('-');
+                return `${d}/${m}/${y}`;
+            }
+
+            function formatMonto(n) {
+                return '$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function sortPeajes() {
+                peajes.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.id - a.id));
+            }
+
+            function render() {
+                sortPeajes();
+                const total = peajes.reduce((sum, p) => sum + (parseFloat(p.importe) || 0), 0);
+                totalEl.textContent = formatMonto(total);
+                counter.textContent = peajes.length === 1 ? '1 peaje' : `${peajes.length} peajes`;
+
+                list.innerHTML = '';
+                if (peajes.length === 0) {
+                    const li = document.createElement('li');
+                    li.className = 'pj-empty';
+                    li.textContent = 'No hay peajes registrados';
+                    list.appendChild(li);
+                    return;
+                }
+
+                for (const p of peajes) {
+                    const li = document.createElement('li');
+                    li.className = 'pj-item';
+
+                    const fecha = document.createElement('span');
+                    fecha.className = 'pj-date';
+                    fecha.textContent = formatFecha(p.fecha);
+
+                    const name = document.createElement('span');
+                    name.className = 'pj-name';
+                    name.textContent = p.nombre;
+
+                    const amount = document.createElement('span');
+                    amount.className = 'pj-amount';
+                    amount.textContent = formatMonto(p.importe);
+
+                    const del = document.createElement('button');
+                    del.type = 'button';
+                    del.className = 'pj-icon-btn pj-del';
+                    del.textContent = '🗑️';
+                    del.setAttribute('aria-label', 'Eliminar');
+                    del.addEventListener('click', () => deletePeaje(p));
+
+                    li.append(fecha, name, amount, del);
+                    list.appendChild(li);
+                }
+            }
+
+            async function load() {
+                try {
+                    peajes = await api('GET', BASE_PEAJES);
+                    showError('');
+                } catch (e) {
+                    showError('No se pudieron cargar los peajes.');
+                }
+                render();
+            }
+
+            async function savePeaje() {
+                const nombre = nombreInput.value.trim();
+                const fecha = fechaInput.value;
+                const importe = parseFloat(importeInput.value);
+                if (!nombre) { nombreInput.focus(); return; }
+                if (!fecha) { fechaInput.focus(); return; }
+                if (!(importe > 0)) { importeInput.focus(); return; }
+
+                saveBtn.disabled = true;
+                try {
+                    const peaje = await api('POST', BASE_PEAJES, { nombre, fecha, importe });
+                    peajes.push(peaje);
+                    nombreInput.value = '';
+                    importeInput.value = '';
+                    fechaInput.value = hoy();
+                    showError('');
+                    render();
+                    nombreInput.focus();
+                } catch (e) {
+                    showError(e.message || 'No se pudo guardar.');
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            }
+
+            async function deletePeaje(p) {
+                try {
+                    await api('DELETE', `${BASE_PEAJES}/${p.id}`);
+                    peajes = peajes.filter(x => x.id !== p.id);
+                    showError('');
+                    render();
+                } catch (e) {
+                    showError('No se pudo eliminar el peaje.');
+                }
+            }
+
+            function openPanel() {
+                if (!fechaInput.value) fechaInput.value = hoy();
+                panel.classList.add('pj-open');
+                overlay.classList.add('pj-open');
+                panel.setAttribute('aria-hidden', 'false');
+                load();
+                setTimeout(() => nombreInput.focus(), 280);
+            }
+
+            function closePanel() {
+                panel.classList.remove('pj-open');
+                overlay.classList.remove('pj-open');
+                panel.setAttribute('aria-hidden', 'true');
+            }
+
+            fab.addEventListener('click', openPanel);
+            overlay.addEventListener('click', closePanel);
+            $('pj-close').addEventListener('click', closePanel);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && panel.classList.contains('pj-open')) closePanel();
+            });
+            form.addEventListener('submit', (e) => { e.preventDefault(); savePeaje(); });
+        })();
+    </script>
 </body>
 </html>
